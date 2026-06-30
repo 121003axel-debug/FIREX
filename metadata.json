@@ -1,0 +1,6 @@
+{
+  "name": "Firefox OS",
+  "description": "Un simulador nativo de alta fidelidad de Firefox OS (Gaia UI) con aplicaciones web integradas, lockscreen clásico y diseño original.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

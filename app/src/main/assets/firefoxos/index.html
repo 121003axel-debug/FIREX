@@ -1,0 +1,3057 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Firefox OS (Gaia Simulator)</title>
+    <style>
+        :root {
+            --primary-orange: #ff9500;
+            --primary-orange-dark: #e65c00;
+            --bg-dark: #1d2025;
+            --bg-light: #f4f4f4;
+            --text-dark: #333333;
+            --text-light: #ffffff;
+            --gray-light: #e4e4e5;
+            --gray-medium: #858585;
+            --gray-dark: #3d444e;
+            --dock-bg: rgba(255, 255, 255, 0.15);
+            --fira-font: 'Fira Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            outline: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: var(--fira-font);
+            background-color: #000;
+        }
+
+        /* Contenedor del Teléfono */
+        #phone-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 480px;
+            margin: 0 auto;
+            background-color: var(--bg-dark);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+        }
+
+        /* Barra de Estado */
+        #status-bar {
+            height: 26px;
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 10px;
+            font-size: 11px;
+            font-weight: 500;
+            z-index: 1000;
+            transition: background-color 0.3s;
+        }
+
+        #status-bar.orange {
+            background-color: var(--primary-orange);
+        }
+
+        .status-left, .status-right {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .status-icon {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            fill: currentColor;
+        }
+
+        /* Pantalla de Bloqueo */
+        #lockscreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: calc(100% - 60px); /* Deja espacio para el botón home */
+            background: linear-gradient(135deg, #f05a28 0%, #e02424 100%);
+            z-index: 900;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            padding: 40px 20px 60px 20px;
+            color: var(--text-light);
+            transition: transform 0.4s cubic-bezier(0.1, 0.9, 0.2, 1);
+        }
+
+        #lockscreen.unlocked {
+            transform: translateY(-105%);
+        }
+
+        .lock-clock {
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .lock-time {
+            font-size: 64px;
+            font-weight: 300;
+            letter-spacing: -1px;
+            margin: 0;
+            line-height: 1;
+        }
+
+        .lock-date {
+            font-size: 16px;
+            font-weight: 400;
+            opacity: 0.9;
+            margin: 10px 0 0 0;
+            text-transform: capitalize;
+        }
+
+        /* Deslizador del Lockscreen */
+        .lock-slider-container {
+            width: 85%;
+            height: 64px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 32px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            padding: 0 5px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.15);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        .lock-slider-handle {
+            width: 54px;
+            height: 54px;
+            background-color: var(--text-light);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            position: absolute;
+            left: 5px;
+            transition: left 0.1s ease-out;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.3);
+        }
+
+        .lock-slider-text {
+            width: 100%;
+            text-align: center;
+            font-size: 14px;
+            font-weight: 500;
+            opacity: 0.8;
+            pointer-events: none;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            animation: pulse-text 2s infinite;
+        }
+
+        @keyframes pulse-text {
+            0% { opacity: 0.4; }
+            50% { opacity: 0.9; }
+            100% { opacity: 0.4; }
+        }
+
+        /* Pantalla Principal (Homescreen) */
+        #homescreen {
+            flex: 1;
+            position: relative;
+            background: radial-gradient(circle at center, #353b48 0%, #1e2124 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+            padding-top: 10px;
+        }
+
+        #homescreen::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at top right, rgba(240, 90, 40, 0.3) 0%, rgba(0, 0, 0, 0) 60%),
+                        radial-gradient(circle at bottom left, rgba(230, 92, 0, 0.15) 0%, rgba(0, 0, 0, 0) 50%);
+            pointer-events: none;
+        }
+
+        /* Grid de Aplicaciones */
+        .app-grid-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px 20px;
+            scrollbar-width: none;
+        }
+
+        .app-grid-container::-webkit-scrollbar {
+            display: none;
+        }
+
+        .app-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px 12px;
+            justify-items: center;
+        }
+
+        /* Icono de App */
+        .app-icon-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            width: 68px;
+            cursor: pointer;
+            transition: transform 0.15s ease-out;
+        }
+
+        .app-icon-wrapper:active {
+            transform: scale(0.9);
+        }
+
+        .app-icon {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: var(--text-light);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            margin-bottom: 6px;
+            position: relative;
+            background-size: cover;
+            background-position: center;
+        }
+
+        .app-icon-label {
+            color: var(--text-light);
+            font-size: 11px;
+            font-weight: 500;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            width: 100%;
+        }
+
+        /* Bottom Dock (Iconos Fijos) */
+        #bottom-dock {
+            margin: 0 15px 15px 15px;
+            padding: 12px 10px;
+            background: var(--dock-bg);
+            border-radius: 24px;
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255,255,255,0.08);
+            box-shadow: 0 8px 16px rgba(0,0,0,0.4);
+            z-index: 10;
+        }
+
+        #bottom-dock .app-grid {
+            grid-template-columns: repeat(4, 1fr);
+            gap: 5px;
+        }
+
+        /* Capas de las Apps Activas */
+        .app-window {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: calc(100% - 60px); /* Para el botón físico Home */
+            background-color: var(--bg-light);
+            z-index: 500;
+            display: flex;
+            flex-direction: column;
+            transform: translateY(100%);
+            transition: transform 0.35s cubic-bezier(0.1, 0.9, 0.2, 1);
+            overflow: hidden;
+        }
+
+        .app-window.active {
+            transform: translateY(0);
+        }
+
+        /* Cabecera de la App (Firefox OS Header Style) */
+        .app-header {
+            height: 50px;
+            background-color: #f4f4f4;
+            border-bottom: 2px solid var(--primary-orange);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 10px;
+            color: var(--text-dark);
+            z-index: 10;
+        }
+
+        .app-header-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .app-header-btn {
+            background: none;
+            border: none;
+            padding: 8px;
+            cursor: pointer;
+            color: var(--primary-orange);
+            font-weight: bold;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .app-content {
+            flex: 1;
+            overflow-y: auto;
+            position: relative;
+            background-color: var(--bg-light);
+            color: var(--text-dark);
+        }
+
+        /* --- ESTILOS DE APP: TELÉFONO / DIALER --- */
+        #dialer-pad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            padding: 20px;
+            max-width: 320px;
+            margin: 0 auto;
+        }
+
+        .dial-number {
+            font-size: 20px;
+            font-weight: 300;
+            color: #3d444e;
+            opacity: 0.6;
+            margin-top: -2px;
+        }
+
+        .dial-btn {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            background-color: #fff;
+            border: 1px solid #ddd;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            font-weight: 500;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            transition: background-color 0.1s;
+        }
+
+        .dial-btn:active {
+            background-color: var(--primary-orange);
+            color: var(--text-light);
+        }
+
+        .dial-btn:active .dial-number {
+            color: var(--text-light);
+            opacity: 0.9;
+        }
+
+        #dialer-display-container {
+            padding: 20px;
+            text-align: center;
+            border-bottom: 1px solid #eee;
+            background-color: #fff;
+        }
+
+        #dialer-display {
+            font-size: 32px;
+            font-weight: 300;
+            height: 40px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            letter-spacing: 1px;
+            color: #333;
+        }
+
+        .dialer-actions {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            padding: 10px 0 20px 0;
+        }
+
+        .action-btn {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            border: none;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+            color: white;
+        }
+
+        .btn-call {
+            background-color: #2ecc71;
+        }
+
+        .btn-delete {
+            background-color: #95a5a6;
+        }
+
+        /* Pantalla de Llamada en Curso */
+        #incall-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-dark);
+            z-index: 100;
+            display: none;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            padding: 50px 20px;
+            color: var(--text-light);
+        }
+
+        .incall-avatar {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #f05a28, #e02424);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 48px;
+            font-weight: bold;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.4);
+        }
+
+        .incall-name {
+            font-size: 28px;
+            font-weight: 400;
+            margin-top: 20px;
+        }
+
+        .incall-status {
+            font-size: 16px;
+            color: var(--primary-orange);
+            margin-top: 5px;
+            animation: blink 1.5s infinite;
+        }
+
+        .btn-hangup {
+            background-color: #e74c3c;
+            width: 72px;
+            height: 72px;
+        }
+
+        /* --- ESTILOS DE APP: MENSAJES (SMS) --- */
+        .sms-list-item {
+            display: flex;
+            padding: 15px;
+            border-bottom: 1px solid #eef0f2;
+            cursor: pointer;
+            align-items: center;
+            background-color: white;
+            transition: background-color 0.2s;
+        }
+
+        .sms-list-item:active {
+            background-color: #f0f0f2;
+        }
+
+        .sms-avatar {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background-color: var(--primary-orange);
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            margin-right: 15px;
+            font-size: 16px;
+        }
+
+        .sms-details {
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .sms-sender {
+            font-weight: 600;
+            font-size: 15px;
+            color: #333;
+            margin-bottom: 4px;
+        }
+
+        .sms-preview {
+            font-size: 13px;
+            color: #7f8c8d;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .sms-time {
+            font-size: 11px;
+            color: #95a5a6;
+            margin-left: 10px;
+        }
+
+        /* Ventana de Conversación */
+        #sms-chat-window {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-light);
+            z-index: 100;
+            display: none;
+            flex-direction: column;
+        }
+
+        .chat-messages {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .msg-bubble {
+            max-width: 75%;
+            padding: 10px 14px;
+            border-radius: 18px;
+            font-size: 14px;
+            line-height: 1.4;
+            word-wrap: break-word;
+        }
+
+        .msg-received {
+            background-color: white;
+            color: #333;
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+
+        .msg-sent {
+            background-color: var(--primary-orange);
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+
+        .chat-input-area {
+            height: 60px;
+            background-color: white;
+            border-top: 1px solid #eef0f2;
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+            gap: 10px;
+        }
+
+        .chat-input {
+            flex: 1;
+            height: 38px;
+            border-radius: 19px;
+            border: 1px solid #ddd;
+            padding: 0 15px;
+            font-size: 14px;
+        }
+
+        .chat-send-btn {
+            background-color: var(--primary-orange);
+            color: white;
+            border: none;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        /* --- ESTILOS DE APP: CONTACTOS --- */
+        .contact-group {
+            padding: 8px 15px;
+            background-color: #eef0f2;
+            font-size: 13px;
+            font-weight: 600;
+            color: #7f8c8d;
+        }
+
+        .contact-item {
+            display: flex;
+            align-items: center;
+            padding: 12px 15px;
+            background-color: white;
+            border-bottom: 1px solid #f5f6f8;
+            cursor: pointer;
+        }
+
+        .contact-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background-color: #3498db;
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            margin-right: 15px;
+        }
+
+        .contact-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .contact-name {
+            font-size: 15px;
+            font-weight: 500;
+            color: #333;
+        }
+
+        .contact-phone {
+            font-size: 12px;
+            color: #95a5a6;
+            margin-top: 2px;
+        }
+
+        /* Modal Agregar Contacto */
+        #add-contact-modal {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            z-index: 100;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .contact-form-card {
+            background-color: white;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 320px;
+            padding: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: #7f8c8d;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+        }
+
+        .form-group input {
+            width: 100%;
+            height: 38px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            padding: 0 10px;
+            font-size: 14px;
+        }
+
+        .form-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .form-btn {
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+        }
+
+        .btn-cancel {
+            background-color: #eee;
+            color: #333;
+        }
+
+        .btn-save {
+            background-color: var(--primary-orange);
+            color: white;
+        }
+
+        /* --- ESTILOS DE APP: AJUSTES (SETTINGS) --- */
+        .settings-list {
+            display: flex;
+            flex-direction: column;
+            background-color: white;
+        }
+
+        .settings-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            border-bottom: 1px solid #f0f0f2;
+            cursor: pointer;
+        }
+
+        .settings-item-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: #333;
+            font-weight: 500;
+            font-size: 15px;
+        }
+
+        /* Toggle Switch (Firefox OS Style) */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 26px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .3s;
+            border-radius: 34px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        input:checked + .slider {
+            background-color: var(--primary-orange);
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(24px);
+        }
+
+        /* --- ESTILOS DE APP: NAVEGADOR --- */
+        .browser-toolbar {
+            height: 50px;
+            background-color: white;
+            border-bottom: 1px solid #ddd;
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+            gap: 10px;
+        }
+
+        .browser-url-input {
+            flex: 1;
+            height: 34px;
+            border-radius: 17px;
+            border: 1px solid #ddd;
+            background-color: #f0f0f2;
+            padding: 0 15px;
+            font-size: 13px;
+            color: #333;
+        }
+
+        .browser-btn {
+            border: none;
+            background: none;
+            color: #555;
+            cursor: pointer;
+            padding: 5px;
+            font-size: 16px;
+        }
+
+        .browser-iframe-sim {
+            width: 100%;
+            height: calc(100% - 50px);
+            background-color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .web-hero-logo {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #ff9500, #ff5e00);
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 40px;
+            font-weight: bold;
+            box-shadow: 0 4px 12px rgba(255,149,0,0.3);
+            margin-bottom: 15px;
+        }
+
+        /* --- ESTILOS DE APP: MARKETPLACE --- */
+        .market-banner {
+            height: 120px;
+            background: linear-gradient(135deg, #2c3e50, #2980b9);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .market-banner h2 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 600;
+            z-index: 2;
+        }
+
+        .market-banner p {
+            margin: 5px 0 0 0;
+            font-size: 13px;
+            opacity: 0.9;
+            z-index: 2;
+        }
+
+        .market-list {
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .market-item {
+            background-color: white;
+            border-radius: 10px;
+            padding: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+
+        .market-item-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .market-app-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background-color: #e67e22;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+        }
+
+        .market-app-info h3 {
+            margin: 0;
+            font-size: 14px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .market-app-info p {
+            margin: 3px 0 0 0;
+            font-size: 11px;
+            color: #7f8c8d;
+        }
+
+        .market-install-btn {
+            background-color: var(--primary-orange);
+            color: white;
+            border: none;
+            border-radius: 15px;
+            padding: 6px 14px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .market-install-btn.installed {
+            background-color: #2ecc71;
+            cursor: default;
+        }
+
+        /* --- ESTILOS DE APP: CALCULADORA --- */
+        .calc-display {
+            background-color: #2d3436;
+            color: #fff;
+            height: 100px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: flex-end;
+            font-size: 32px;
+            font-weight: 300;
+            border-bottom: 2px solid var(--primary-orange);
+        }
+
+        .calc-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1px;
+            background-color: #ddd;
+            height: calc(100% - 100px);
+        }
+
+        .calc-btn {
+            background-color: #fff;
+            border: none;
+            font-size: 20px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        .calc-btn:active {
+            background-color: #f0f0f2;
+        }
+
+        .calc-btn.op {
+            background-color: #f39c12;
+            color: white;
+        }
+
+        .calc-btn.op:active {
+            background-color: #d35400;
+        }
+
+        /* --- ESTILOS DE APP: NOTAS --- */
+        .notes-list {
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .note-card {
+            background-color: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            position: relative;
+        }
+
+        .note-card h3 {
+            margin: 0 0 5px 0;
+            font-size: 14px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .note-card p {
+            margin: 0;
+            font-size: 12px;
+            color: #7f8c8d;
+        }
+
+        .note-delete-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: none;
+            border: none;
+            color: #e74c3c;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        #note-editor-modal {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: white;
+            z-index: 100;
+            display: none;
+            flex-direction: column;
+        }
+
+        .note-textarea {
+            flex: 1;
+            border: none;
+            padding: 20px;
+            font-size: 15px;
+            font-family: inherit;
+            resize: none;
+            background-color: #fdfaf2;
+        }
+
+        /* Botón Físico / Capacitivo Home */
+        #physical-home-button {
+            height: 60px;
+            background-color: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            border-top: 1px solid #111;
+        }
+
+        .capacitive-ring {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: 2px solid #555;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: border-color 0.2s, background-color 0.2s;
+        }
+
+        .capacitive-ring:active {
+            border-color: var(--primary-orange);
+            background-color: rgba(255, 149, 0, 0.2);
+        }
+
+        .capacitive-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #555;
+            transition: background-color 0.2s;
+        }
+
+        .capacitive-ring:active .capacitive-dot {
+            background-color: var(--primary-orange);
+        }
+
+        /* Utilidades */
+        .hidden {
+            display: none !important;
+        }
+
+        @keyframes blink {
+            0% { opacity: 0.5; }
+            50% { opacity: 1; }
+            100% { opacity: 0.5; }
+        }
+
+        /* OVERRIDES PARA MODO OSCURO */
+        #phone-container.dark-mode {
+            background-color: #121212;
+        }
+        #phone-container.dark-mode #status-bar {
+            background-color: #121212;
+            color: #ffffff;
+        }
+        #phone-container.dark-mode .app-window {
+            background-color: #121212;
+        }
+        #phone-container.dark-mode .app-header {
+            background-color: #1a1a1a;
+            color: #ffffff;
+            border-bottom: 2px solid var(--primary-orange-dark);
+        }
+        #phone-container.dark-mode .app-header-title {
+            color: #ffffff;
+        }
+        #phone-container.dark-mode .app-content {
+            background-color: #121212;
+            color: #ffffff;
+        }
+        #phone-container.dark-mode .dial-btn {
+            background-color: #1e1e1e;
+            border-color: #333333;
+            color: #ffffff;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+        #phone-container.dark-mode .dial-number {
+            color: #aaaaaa;
+        }
+        #phone-container.dark-mode #dialer-display-container {
+            background-color: #1e1e1e;
+            border-bottom-color: #333333;
+        }
+        #phone-container.dark-mode #dialer-display {
+            color: #ffffff;
+        }
+        #phone-container.dark-mode .sms-list-item,
+        #phone-container.dark-mode .contact-item,
+        #phone-container.dark-mode .settings-item,
+        #phone-container.dark-mode .note-card,
+        #phone-container.dark-mode .market-item {
+            background-color: #1e1e1e;
+            color: #ffffff;
+            border-bottom-color: #333333;
+        }
+        #phone-container.dark-mode .sms-sender,
+        #phone-container.dark-mode .contact-name,
+        #phone-container.dark-mode .settings-item-left,
+        #phone-container.dark-mode .note-card h3,
+        #phone-container.dark-mode .market-app-info h3 {
+            color: #ffffff;
+        }
+        #phone-container.dark-mode .sms-preview,
+        #phone-container.dark-mode .contact-phone,
+        #phone-container.dark-mode .note-card p,
+        #phone-container.dark-mode .market-app-info p {
+            color: #aaaaaa;
+        }
+        #phone-container.dark-mode .sms-list-item:active,
+        #phone-container.dark-mode .contact-item:active,
+        #phone-container.dark-mode .settings-item:active {
+            background-color: #2c2c2c;
+        }
+        #phone-container.dark-mode .contact-group,
+        #phone-container.dark-mode .settings-group-title {
+            background-color: #151515;
+            color: #888888;
+        }
+        #phone-container.dark-mode .contact-form-card,
+        #phone-container.dark-mode .chat-input-area,
+        #phone-container.dark-mode .browser-toolbar {
+            background-color: #1e1e1e;
+            border-color: #333333;
+            color: #ffffff;
+        }
+        #phone-container.dark-mode .chat-input,
+        #phone-container.dark-mode .browser-url-input,
+        #phone-container.dark-mode .form-group input,
+        #phone-container.dark-mode #web-search-input {
+            background-color: #2d2d2d;
+            border-color: #444444;
+            color: #ffffff;
+        }
+        #phone-container.dark-mode .msg-received {
+            background-color: #2d2d2d;
+            color: #ffffff;
+        }
+        #phone-container.dark-mode .browser-iframe-sim {
+            background-color: #121212;
+            color: #ffffff;
+        }
+        #phone-container.dark-mode .browser-iframe-sim h2 {
+            color: #ffffff !important;
+        }
+        #phone-container.dark-mode .note-textarea {
+            background-color: #181818;
+            color: #ffffff;
+        }
+        #phone-container.dark-mode #sms-chat-window,
+        #phone-container.dark-mode #note-editor-modal,
+        #phone-container.dark-mode #add-contact-modal {
+            background-color: #121212;
+        }
+        #phone-container.dark-mode #bottom-dock {
+            background: rgba(0, 0, 0, 0.6);
+            border-color: rgba(255,255,255,0.05);
+        }
+
+        /* ESTILOS DE PANTALLA DE INICIO (BOOTSCREEN) */
+        #bootscreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #0e1115;
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 30px;
+            color: #ffffff;
+            transition: opacity 0.5s ease-out;
+        }
+        .boot-logo-container {
+            position: relative;
+            margin-bottom: 40px;
+            animation: boot-pulse 2.5s infinite ease-in-out;
+        }
+        .boot-logo {
+            width: 130px;
+            height: 130px;
+            border-radius: 50%;
+            box-shadow: 0 0 25px rgba(255, 149, 0, 0.4);
+            object-fit: cover;
+        }
+        .boot-progress-container {
+            width: 80%;
+            height: 6px;
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+        .boot-progress-bar {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #ff9500, #e65c00);
+            border-radius: 3px;
+            transition: width 0.1s linear;
+        }
+        .boot-status {
+            font-size: 13px;
+            color: #ff9500;
+            font-weight: 500;
+            height: 20px;
+            text-align: center;
+            margin-bottom: 5px;
+        }
+        .boot-timer {
+            font-size: 11px;
+            color: #858585;
+        }
+        .boot-skip-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.15);
+            color: rgba(255,255,255,0.7);
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .boot-skip-btn:active {
+            background: rgba(255,255,255,0.2);
+        }
+        @keyframes boot-pulse {
+            0% { transform: scale(1); filter: drop-shadow(0 0 10px rgba(255,149,0,0.3)); }
+            50% { transform: scale(1.04); filter: drop-shadow(0 0 25px rgba(255,149,0,0.6)); }
+            100% { transform: scale(1); filter: drop-shadow(0 0 10px rgba(255,149,0,0.3)); }
+        }
+
+        /* ESTILOS DE COPIA DE SEGURIDAD (BACKUP APP) */
+        .backup-section {
+            padding: 15px;
+            border-bottom: 1px solid rgba(0,0,0,0.08);
+        }
+        #phone-container.dark-mode .backup-section {
+            border-bottom-color: #333333;
+        }
+        .backup-slot-card {
+            background-color: #ffffff;
+            border: 1px solid rgba(0,0,0,0.08);
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        #phone-container.dark-mode .backup-slot-card {
+            background-color: #1e1e1e;
+            border-color: #333333;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+        .backup-slot-info {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .backup-slot-title {
+            font-weight: 600;
+            font-size: 14px;
+            color: #333333;
+        }
+        #phone-container.dark-mode .backup-slot-title {
+            color: #ffffff;
+        }
+        .backup-slot-time {
+            font-size: 11px;
+            color: #7f8c8d;
+        }
+        #phone-container.dark-mode .backup-slot-time {
+            color: #a4b0be;
+        }
+        .backup-slot-meta {
+            font-size: 10px;
+            color: var(--primary-orange);
+            font-weight: 500;
+        }
+        .backup-actions {
+            display: flex;
+            gap: 8px;
+        }
+        .backup-btn {
+            border: none;
+            border-radius: 6px;
+            padding: 6px 12px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.15s;
+        }
+        .backup-btn:active {
+            opacity: 0.8;
+        }
+        .btn-save-slot {
+            background-color: var(--primary-orange);
+            color: white;
+        }
+        .btn-load-slot {
+            background-color: #3498db;
+            color: white;
+        }
+        .btn-load-slot.disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+        .backup-summary-box {
+            background-color: rgba(255, 149, 0, 0.08);
+            border: 1px dashed var(--primary-orange);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 15px;
+            font-size: 12px;
+            color: #333333;
+            line-height: 1.5;
+        }
+        #phone-container.dark-mode .backup-summary-box {
+            color: #ffffff;
+            background-color: rgba(255, 149, 0, 0.12);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="phone-container">
+
+        <!-- PANTALLA DE INICIO (BOOTSCREEN) -->
+        <div id="bootscreen">
+            <button class="boot-skip-btn" onclick="skipBoot()">Saltar ➔</button>
+            <div class="boot-logo-container">
+                <img class="boot-logo" src="file:///android_res/drawable/firefox_os_logo_1782836909485.jpg" onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/d/d3/Firefox_OS_logo.png'" alt="Firefox OS">
+            </div>
+            <div class="boot-status" id="boot-status-text">Iniciando sistema...</div>
+            <div class="boot-progress-container">
+                <div class="boot-progress-bar" id="boot-progress-bar"></div>
+            </div>
+            <div class="boot-timer" id="boot-timer-text">Cargando Gaia en 15s...</div>
+        </div>
+
+        <!-- BARRA DE ESTADO -->
+        <div id="status-bar">
+            <div class="status-left">
+                <!-- Señal Móvil -->
+                <svg class="status-icon" viewBox="0 0 24 24">
+                    <path d="M2 22h20V2z" fill="currentColor"/>
+                </svg>
+                <span>Movistar</span>
+            </div>
+            <div class="status-center">
+                <span id="status-time">12:00</span>
+            </div>
+            <div class="status-right">
+                <!-- Wi-Fi -->
+                <svg id="status-wifi" class="status-icon" viewBox="0 0 24 24">
+                    <path d="M12 21l-12-12c4.4-4.4 11.6-4.4 16 0l-4 4c-2.2-2.2-5.8-2.2-8 0l8 8zm0 0l-4-4 4-4 4 4-4 4z" fill="currentColor"/>
+                </svg>
+                <!-- Batería -->
+                <svg class="status-icon" viewBox="0 0 24 24" style="transform: rotate(90deg)">
+                    <path d="M17 5H3a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm1 9h2v-4h-2v4z" fill="currentColor"/>
+                </svg>
+                <span>85%</span>
+            </div>
+        </div>
+
+        <!-- PANTALLA DE BLOQUEO -->
+        <div id="lockscreen">
+            <div class="lock-clock">
+                <h1 class="lock-time" id="lock-time">09:30</h1>
+                <p class="lock-date" id="lock-date">Martes, 30 de Junio</p>
+            </div>
+
+            <!-- Slider para Desbloquear -->
+            <div class="lock-slider-container">
+                <div class="lock-slider-text">Desliza para desbloquear</div>
+                <div class="lock-slider-handle" id="lock-slider-handle">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="var(--primary-orange)">
+                        <path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 5a3 3 0 0 1 6 0v3H9V7zm3 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/>
+                    </svg>
+                </div>
+            </div>
+        </div>
+
+        <!-- PANTALLA PRINCIPAL (HOMESCREEN) -->
+        <div id="homescreen">
+            
+            <!-- Grid de Aplicaciones -->
+            <div class="app-grid-container">
+                <div class="app-grid" id="main-app-grid">
+                    <!-- App: Ajustes -->
+                    <div class="app-icon-wrapper" onclick="openApp('settings')">
+                        <div class="app-icon" style="background-color: #34495e;">
+                            <svg viewBox="0 0 24 24" width="28" height="28" fill="white">
+                                <path d="M19.43 12.98c.04-.32.07-.64.07-.98s-.03-.66-.07-.98l2.11-1.65c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.3-.61-.22l-2.49 1c-.52-.4-1.08-.73-1.69-.98l-.38-2.65C14.46 2.18 14.25 2 14 2h-4c-.25 0-.46.18-.49.42l-.38 2.65c-.61.25-1.17.59-1.69.98l-2.49-1c-.23-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64l2.11 1.65c-.04.32-.07.65-.07.98s.03.66.07.98l-2.11 1.65c-.19.15-.24.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.98l2.49 1c.23.09.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.65zM12 15.5c-1.93 0-3.5-1.57-3.5-3.5s1.57-3.5 3.5-3.5 3.5 1.57 3.5 3.5-1.57 3.5-3.5 3.5z"/>
+                            </svg>
+                        </div>
+                        <span class="app-icon-label">Ajustes</span>
+                    </div>
+
+                    <!-- App: Calculadora -->
+                    <div class="app-icon-wrapper" onclick="openApp('calculator')">
+                        <div class="app-icon" style="background-color: #e67e22;">
+                            <svg viewBox="0 0 24 24" width="28" height="28" fill="white">
+                                <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10H7v-2h10v2zm0-4H7V7h10v2z"/>
+                            </svg>
+                        </div>
+                        <span class="app-icon-label">Calculadora</span>
+                    </div>
+
+                    <!-- App: Notas -->
+                    <div class="app-icon-wrapper" onclick="openApp('notes')">
+                        <div class="app-icon" style="background-color: #f1c40f;">
+                            <svg viewBox="0 0 24 24" width="28" height="28" fill="white">
+                                <path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/>
+                            </svg>
+                        </div>
+                        <span class="app-icon-label">Notas</span>
+                    </div>
+
+                    <!-- App: Marketplace -->
+                    <div class="app-icon-wrapper" onclick="openApp('marketplace')">
+                        <div class="app-icon" style="background-color: #9b59b6;">
+                            <svg viewBox="0 0 24 24" width="28" height="28" fill="white">
+                                <path d="M20 4H4v2h16V4zm1 10v-2l-1-5H4l-1 5v2c0 .55.45 1 1 1h1v6h10v-6h4v6h2v-6h1c.55 0 1-.45 1-1zm-9 4H6v-4h6v4z"/>
+                            </svg>
+                        </div>
+                        <span class="app-icon-label">Market</span>
+                    </div>
+
+                    <!-- App: Copia de Seguridad -->
+                    <div class="app-icon-wrapper" onclick="openApp('backup')">
+                        <div class="app-icon" style="background-color: #3498db;">
+                            <svg viewBox="0 0 24 24" width="28" height="28" fill="white">
+                                <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM19 18H6c-2.21 0-4-1.79-4-4 0-2.05 1.53-3.76 3.56-3.97l1.07-.11.5-.95C8.08 7.14 9.94 6 12 6c2.62 0 4.88 1.86 5.39 4.43l.3 1.5 1.53.11c1.56.1 2.78 1.41 2.78 2.96 0 1.65-1.35 3-3 3zm-5.55-8h-2.9v3H8l4 4 4-4h-2.55z"/>
+                            </svg>
+                        </div>
+                        <span class="app-icon-label">Guardado</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- BOTTOM DOCK (ICONOS FIJOS) -->
+            <div id="bottom-dock">
+                <div class="app-grid">
+                    <!-- App Dialer -->
+                    <div class="app-icon-wrapper" onclick="openApp('dialer')">
+                        <div class="app-icon" style="background-color: #2ecc71;">
+                            <svg viewBox="0 0 24 24" width="28" height="28" fill="white">
+                                <path d="M6.62 10.79a15.15 15.15 0 0 0 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/>
+                            </svg>
+                        </div>
+                        <span class="app-icon-label">Teléfono</span>
+                    </div>
+
+                    <!-- App SMS -->
+                    <div class="app-icon-wrapper" onclick="openApp('sms')">
+                        <div class="app-icon" style="background-color: #16a085;">
+                            <svg viewBox="0 0 24 24" width="28" height="28" fill="white">
+                                <path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 9h12v2H6V9zm8 5H6v-2h8v2zm4-6H6V6h12v2z"/>
+                            </svg>
+                        </div>
+                        <span class="app-icon-label">Mensajes</span>
+                    </div>
+
+                    <!-- App Contactos -->
+                    <div class="app-icon-wrapper" onclick="openApp('contacts')">
+                        <div class="app-icon" style="background-color: #e74c3c;">
+                            <svg viewBox="0 0 24 24" width="28" height="28" fill="white">
+                                <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                            </svg>
+                        </div>
+                        <span class="app-icon-label">Contactos</span>
+                    </div>
+
+                    <!-- App Navegador -->
+                    <div class="app-icon-wrapper" onclick="openApp('browser')">
+                        <div class="app-icon" style="background-color: #3498db;">
+                            <svg viewBox="0 0 24 24" width="28" height="28" fill="white">
+                                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.53c-.26-.81-1-1.4-1.9-1.4h-1v-3c0-.55-.45-1-1-1h-6v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>
+                            </svg>
+                        </div>
+                        <span class="app-icon-label">Navegador</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- VENTANA DE APP: AJUSTES -->
+        <div id="app-settings" class="app-window">
+            <div class="app-header">
+                <button class="app-header-btn" onclick="closeActiveApp()">✕ Cerrar</button>
+                <span class="app-header-title">Ajustes</span>
+                <span style="width:50px"></span>
+            </div>
+            <div class="app-content">
+                <div class="settings-list">
+                    <div class="settings-group-title" style="padding: 12px 15px; font-weight:600; color:#7f8c8d; font-size:12px; text-transform:uppercase; background-color:#eef0f2;">Conectividad</div>
+                    
+                    <div class="settings-item">
+                        <div class="settings-item-left">
+                            <svg viewBox="0 0 24 24" width="20" height="20" fill="var(--gray-dark)"><path d="M12.01 21.49L23.64 7c-.45-.34-4.93-4-11.64-4C5.28 3 .81 6.66.36 7l11.63 14.49.01.01.01-.01z"/></svg>
+                            <span>Wi-Fi</span>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="settings-wifi-toggle" checked onchange="toggleWifi(this)">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="settings-item">
+                        <div class="settings-item-left">
+                            <svg viewBox="0 0 24 24" width="20" height="20" fill="var(--gray-dark)"><path d="M21 3L3 21h18V3z"/></svg>
+                            <span>Datos Móviles</span>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="settings-cellular-toggle" checked onchange="toggleCellular(this)">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="settings-group-title" style="padding: 12px 15px; font-weight:600; color:#7f8c8d; font-size:12px; text-transform:uppercase; background-color:#eef0f2;">Dispositivo</div>
+                    
+                    <div class="settings-item" onclick="alert('Pantalla: Brillo al 80%')">
+                        <div class="settings-item-left">
+                            <svg viewBox="0 0 24 24" width="20" height="20" fill="var(--gray-dark)"><path d="M20 8.69V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12 20 8.69zM12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6 6 2.69 6 6-2.69 6-6 6z"/></svg>
+                            <span>Pantalla y Brillo</span>
+                        </div>
+                        <span style="color:#858585; font-size:13px;">80% ›</span>
+                    </div>
+
+                    <div class="settings-item">
+                        <div class="settings-item-left">
+                            <svg viewBox="0 0 24 24" width="20" height="20" fill="var(--gray-dark)"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 2.26-4.4 2.26-2.98 0-5.4-2.42-5.4-5.4 0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z"/></svg>
+                            <span>Modo Oscuro</span>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="settings-darkmode-toggle" onchange="toggleDarkMode(this)">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="settings-item" onclick="alert('Sonidos: Volumen de llamada al 90%')">
+                        <div class="settings-item-left">
+                            <svg viewBox="0 0 24 24" width="20" height="20" fill="var(--gray-dark)"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+                            <span>Sonidos</span>
+                        </div>
+                        <span style="color:#858585; font-size:13px;">Normal ›</span>
+                    </div>
+
+                    <div class="settings-group-title" style="padding: 12px 15px; font-weight:600; color:#7f8c8d; font-size:12px; text-transform:uppercase; background-color:#eef0f2;">Información</div>
+                    
+                    <div class="settings-item" onclick="openAbout()">
+                        <div class="settings-item-left">
+                            <svg viewBox="0 0 24 24" width="20" height="20" fill="var(--gray-dark)"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                            <span>Acerca de Firefox OS</span>
+                        </div>
+                        <span style="color:#858585; font-size:13px;">v2.0 ›</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VENTANA DE APP: COPIA DE SEGURIDAD (BACKUP & RESTORE) -->
+        <div id="app-backup" class="app-window">
+            <div class="app-header">
+                <button class="app-header-btn" onclick="closeActiveApp()">✕</button>
+                <span class="app-header-title">Copia de Seguridad</span>
+                <span style="width:30px"></span>
+            </div>
+            <div class="app-content" style="padding: 15px;">
+                <div class="backup-summary-box">
+                    <strong>Resumen del Sistema</strong><br>
+                    <span id="backup-status-summary">Cargando información del sistema...</span>
+                </div>
+
+                <h3 style="margin-top: 20px; margin-bottom: 10px; font-size: 14px; font-weight: 600; text-transform: uppercase; color: #7f8c8d;">Slots de Guardado</h3>
+
+                <!-- Slot 1 -->
+                <div class="backup-slot-card">
+                    <div class="backup-slot-info">
+                        <span class="backup-slot-title">Ranura de Guardado 1</span>
+                        <span class="backup-slot-time" id="slot-1-time">Vacío</span>
+                        <span class="backup-slot-meta" id="slot-1-meta"></span>
+                    </div>
+                    <div class="backup-actions">
+                        <button class="backup-btn btn-save-slot" onclick="saveToSlot(1)">Guardar</button>
+                        <button class="backup-btn btn-load-slot disabled" id="slot-1-load-btn" onclick="loadFromSlot(1)">Cargar</button>
+                    </div>
+                </div>
+
+                <!-- Slot 2 -->
+                <div class="backup-slot-card">
+                    <div class="backup-slot-info">
+                        <span class="backup-slot-title">Ranura de Guardado 2</span>
+                        <span class="backup-slot-time" id="slot-2-time">Vacío</span>
+                        <span class="backup-slot-meta" id="slot-2-meta"></span>
+                    </div>
+                    <div class="backup-actions">
+                        <button class="backup-btn btn-save-slot" onclick="saveToSlot(2)">Guardar</button>
+                        <button class="backup-btn btn-load-slot disabled" id="slot-2-load-btn" onclick="loadFromSlot(2)">Cargar</button>
+                    </div>
+                </div>
+
+                <!-- Slot 3 -->
+                <div class="backup-slot-card">
+                    <div class="backup-slot-info">
+                        <span class="backup-slot-title">Ranura de Guardado 3</span>
+                        <span class="backup-slot-time" id="slot-3-time">Vacío</span>
+                        <span class="backup-slot-meta" id="slot-3-meta"></span>
+                    </div>
+                    <div class="backup-actions">
+                        <button class="backup-btn btn-save-slot" onclick="saveToSlot(3)">Guardar</button>
+                        <button class="backup-btn btn-load-slot disabled" id="slot-3-load-btn" onclick="loadFromSlot(3)">Cargar</button>
+                    </div>
+                </div>
+
+                <div style="margin-top: 25px; padding: 10px; display: flex; flex-direction: column; gap: 10px;">
+                    <button class="backup-btn" style="background-color: #e74c3c; color: white; width: 100%; padding: 10px; border-radius: 8px;" onclick="factoryReset()">Restauración de Fábrica</button>
+                    <span style="font-size: 11px; text-align: center; color: #95a5a6;">La restauración de fábrica eliminará todos los contactos, notas, configuraciones y slots de guardado de forma permanente.</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- VENTANA DE APP: TELÉFONO -->
+        <div id="app-dialer" class="app-window">
+            <div class="app-header">
+                <button class="app-header-btn" onclick="closeActiveApp()">✕</button>
+                <span class="app-header-title">Teléfono</span>
+                <span style="width:30px"></span>
+            </div>
+            <div class="app-content">
+                <!-- Pantalla del Marcador -->
+                <div id="dialer-display-container">
+                    <div id="dialer-display"></div>
+                </div>
+
+                <!-- Teclado Numérico -->
+                <div id="dialer-pad">
+                    <button class="dial-btn" onclick="pressDial('1')">1<span class="dial-number">&nbsp;</span></button>
+                    <button class="dial-btn" onclick="pressDial('2')">2<span class="dial-number">ABC</span></button>
+                    <button class="dial-btn" onclick="pressDial('3')">3<span class="dial-number">DEF</span></button>
+                    <button class="dial-btn" onclick="pressDial('4')">4<span class="dial-number">GHI</span></button>
+                    <button class="dial-btn" onclick="pressDial('5')">5<span class="dial-number">JKL</span></button>
+                    <button class="dial-btn" onclick="pressDial('6')">6<span class="dial-number">MNO</span></button>
+                    <button class="dial-btn" onclick="pressDial('7')">7<span class="dial-number">PQRS</span></button>
+                    <button class="dial-btn" onclick="pressDial('8')">8<span class="dial-number">TUV</span></button>
+                    <button class="dial-btn" onclick="pressDial('9')">9<span class="dial-number">WXYZ</span></button>
+                    <button class="dial-btn" onclick="pressDial('*')">*<span class="dial-number">&nbsp;</span></button>
+                    <button class="dial-btn" onclick="pressDial('0')">0<span class="dial-number">+</span></button>
+                    <button class="dial-btn" onclick="pressDial('#')">#<span class="dial-number">&nbsp;</span></button>
+                </div>
+
+                <div class="dialer-actions">
+                    <button class="action-btn btn-delete" onclick="deleteDial()">⌫</button>
+                    <button class="action-btn btn-call" onclick="startCall()">
+                        <svg viewBox="0 0 24 24" width="28" height="28" fill="white">
+                            <path d="M6.62 10.79a15.15 15.15 0 0 0 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- LLAMADA EN CURSO -->
+                <div id="incall-screen">
+                    <div class="incall-avatar" id="incall-avatar">?</div>
+                    <div>
+                        <div class="incall-name" id="incall-name">Desconocido</div>
+                        <div class="incall-status">Llamando...</div>
+                    </div>
+                    <button class="action-btn btn-hangup" onclick="endCall()">
+                        <svg viewBox="0 0 24 24" width="28" height="28" fill="white" style="transform: rotate(135deg)">
+                            <path d="M6.62 10.79a15.15 15.15 0 0 0 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- VENTANA DE APP: MENSAJES (SMS) -->
+        <div id="app-sms" class="app-window">
+            <div class="app-header">
+                <button class="app-header-btn" onclick="closeActiveApp()">✕</button>
+                <span class="app-header-title">Mensajes</span>
+                <span style="width:30px"></span>
+            </div>
+            <div class="app-content">
+                <!-- Lista de Conversaciones -->
+                <div id="sms-list-container">
+                    <div class="sms-list-item" onclick="openChat('Firefox Dev', 'Hola! Bienvenido a tu nuevo Firefox OS recreado con componentes modernos.')">
+                        <div class="sms-avatar">FD</div>
+                        <div class="sms-details">
+                            <div class="sms-sender">Firefox Dev</div>
+                            <div class="sms-preview">Hola! Bienvenido a tu nuevo Firefox OS...</div>
+                        </div>
+                        <div class="sms-time">10:45</div>
+                    </div>
+
+                    <div class="sms-list-item" onclick="openChat('Mozilla Team', 'Prueba el Dialer y el Marketplace para descargar nuevas apps.')">
+                        <div class="sms-avatar">MT</div>
+                        <div class="sms-details">
+                            <div class="sms-sender">Mozilla Team</div>
+                            <div class="sms-preview">Prueba el Dialer y el Marketplace para...</div>
+                        </div>
+                        <div class="sms-time">Ayer</div>
+                    </div>
+                </div>
+
+                <!-- Ventana de Chat Directo -->
+                <div id="sms-chat-window">
+                    <div class="app-header">
+                        <button class="app-header-btn" onclick="closeChat()">‹ Volver</button>
+                        <span class="app-header-title" id="chat-header-name">Firefox Dev</span>
+                        <span style="width:30px"></span>
+                    </div>
+                    <div class="chat-messages" id="chat-messages-container">
+                        <!-- Mensajes cargados dinámicamente -->
+                    </div>
+                    <div class="chat-input-area">
+                        <input type="text" class="chat-input" id="chat-input-text" placeholder="Escribe un mensaje...">
+                        <button class="chat-send-btn" onclick="sendMessage()">
+                            <svg viewBox="0 0 24 24" width="20" height="20" fill="white">
+                                <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VENTANA DE APP: CONTACTOS -->
+        <div id="app-contacts" class="app-window">
+            <div class="app-header">
+                <button class="app-header-btn" onclick="closeActiveApp()">✕</button>
+                <span class="app-header-title">Contactos</span>
+                <button class="app-header-btn" onclick="showAddContact()" style="color:var(--primary-orange);font-size:24px">+</button>
+            </div>
+            <div class="app-content">
+                <div class="contact-group">Todos los Contactos</div>
+                <div id="contacts-list-container">
+                    <!-- Contactos cargados dinámicamente -->
+                </div>
+
+                <!-- Modal Agregar Contacto -->
+                <div id="add-contact-modal">
+                    <div class="contact-form-card">
+                        <h3 style="margin-top:0;margin-bottom:15px;color:#333;">Nuevo Contacto</h3>
+                        <div class="form-group">
+                            <label>Nombre</label>
+                            <input type="text" id="contact-form-name" placeholder="Ej. Juan Pérez">
+                        </div>
+                        <div class="form-group">
+                            <label>Teléfono</label>
+                            <input type="tel" id="contact-form-phone" placeholder="Ej. 612345678">
+                        </div>
+                        <div class="form-actions">
+                            <button class="form-btn btn-cancel" onclick="hideAddContact()">Cancelar</button>
+                            <button class="form-btn btn-save" onclick="saveContact()">Guardar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VENTANA DE APP: NAVEGADOR -->
+        <div id="app-browser" class="app-window">
+            <div class="app-header">
+                <button class="app-header-btn" onclick="closeActiveApp()">✕</button>
+                <span class="app-header-title">Navegador</span>
+                <span style="width:30px"></span>
+            </div>
+            <div class="browser-toolbar">
+                <button class="browser-btn" onclick="goHomeBrowser()">⌂</button>
+                <input type="text" class="browser-url-input" id="browser-url" value="google.com" onkeydown="if(event.key === 'Enter') loadUrl()">
+                <button class="browser-btn" onclick="loadUrl()">➜</button>
+            </div>
+            <div class="app-content" id="browser-content">
+                <div class="browser-iframe-sim" id="browser-landing">
+                    <div class="web-hero-logo">🦊</div>
+                    <h2 style="margin: 0; color:#333;">Firefox Web</h2>
+                    <p style="color: #7f8c8d; font-size: 14px; margin: 8px 0 20px 0;">Explora internet o haz una búsqueda rápida con IA.</p>
+                    <div style="width:100%; max-width:280px; display:flex; gap:10px; margin-bottom: 20px;">
+                        <input type="text" id="web-search-input" placeholder="Pregunta algo al Asistente..." style="flex:1; height:38px; border:1px solid #ddd; border-radius:19px; padding: 0 15px; font-size:13px;">
+                        <button onclick="searchWebAssistant()" style="background-color:var(--primary-orange); border:none; color:white; width:38px; height:38px; border-radius:50%; font-size:14px; cursor:pointer;">🔍</button>
+                    </div>
+                    <div style="background:#fcfcfc; border:1px solid #eee; padding:15px; border-radius:8px; width:100%; text-align:left; font-size:12px; color:#555;" id="assistant-response">
+                        <strong>Web Assistant:</strong> Escribe tu pregunta arriba y usaré la inteligencia del sistema para responderte al instante simulando una búsqueda web.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VENTANA DE APP: CALCULADORA -->
+        <div id="app-calculator" class="app-window">
+            <div class="app-header">
+                <button class="app-header-btn" onclick="closeActiveApp()">✕</button>
+                <span class="app-header-title">Calculadora</span>
+                <span style="width:30px"></span>
+            </div>
+            <div style="height: calc(100% - 50px); display: flex; flex-direction: column;">
+                <div class="calc-display" id="calc-display">0</div>
+                <div class="calc-grid">
+                    <button class="calc-btn op" onclick="pressCalc('C')">C</button>
+                    <button class="calc-btn op" onclick="pressCalc('+/-')">+/-</button>
+                    <button class="calc-btn op" onclick="pressCalc('%')">%</button>
+                    <button class="calc-btn op" onclick="pressCalc('/')">/</button>
+
+                    <button class="calc-btn" onclick="pressCalc('7')">7</button>
+                    <button class="calc-btn" onclick="pressCalc('8')">8</button>
+                    <button class="calc-btn" onclick="pressCalc('9')">9</button>
+                    <button class="calc-btn op" onclick="pressCalc('*')">*</button>
+
+                    <button class="calc-btn" onclick="pressCalc('4')">4</button>
+                    <button class="calc-btn" onclick="pressCalc('5')">5</button>
+                    <button class="calc-btn" onclick="pressCalc('6')">6</button>
+                    <button class="calc-btn op" onclick="pressCalc('-')">-</button>
+
+                    <button class="calc-btn" onclick="pressCalc('1')">1</button>
+                    <button class="calc-btn" onclick="pressCalc('2')">2</button>
+                    <button class="calc-btn" onclick="pressCalc('3')">3</button>
+                    <button class="calc-btn op" onclick="pressCalc('+')">+</button>
+
+                    <button class="calc-btn" style="grid-column: span 2;" onclick="pressCalc('0')">0</button>
+                    <button class="calc-btn" onclick="pressCalc('.')">.</button>
+                    <button class="calc-btn op" onclick="pressCalc('=')">=</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- VENTANA DE APP: NOTAS -->
+        <div id="app-notes" class="app-window">
+            <div class="app-header">
+                <button class="app-header-btn" onclick="closeActiveApp()">✕</button>
+                <span class="app-header-title">Notas</span>
+                <button class="app-header-btn" onclick="showNewNote()" style="color:var(--primary-orange);font-size:14px">Nueva</button>
+            </div>
+            <div class="app-content">
+                <div class="notes-list" id="notes-list-container">
+                    <!-- Notas cargadas dinámicamente -->
+                </div>
+
+                <!-- Editor de Nota -->
+                <div id="note-editor-modal">
+                    <div class="app-header">
+                        <button class="app-header-btn" onclick="hideNewNote()">✕ Cancelar</button>
+                        <span class="app-header-title">Escribir Nota</span>
+                        <button class="app-header-btn" onclick="saveNote()" style="color:var(--primary-orange);">Guardar</button>
+                    </div>
+                    <textarea class="note-textarea" id="note-text" placeholder="Escribe algo interesante aquí..."></textarea>
+                </div>
+            </div>
+        </div>
+
+        <!-- VENTANA DE APP: MARKETPLACE -->
+        <div id="app-marketplace" class="app-window">
+            <div class="app-header">
+                <button class="app-header-btn" onclick="closeActiveApp()">✕</button>
+                <span class="app-header-title">Marketplace</span>
+                <span style="width:30px"></span>
+            </div>
+            <div class="app-content">
+                <div class="market-banner">
+                    <h2>Firefox OS Apps</h2>
+                    <p>Descarga aplicaciones web optimizadas directamente en tu pantalla de inicio.</p>
+                </div>
+                <div class="market-list">
+                    <div class="market-item">
+                        <div class="market-item-left">
+                            <div class="market-app-icon" style="background-color:#e74c3c">🎮</div>
+                            <div class="market-app-info">
+                                <h3>Flappy Fox</h3>
+                                <p>Esquiva los obstáculos con el zorro.</p>
+                            </div>
+                        </div>
+                        <button class="market-install-btn" id="market-btn-flappy" onclick="installApp('flappy')">Instalar</button>
+                    </div>
+
+                    <div class="market-item">
+                        <div class="market-item-left">
+                            <div class="market-app-icon" style="background-color:#2ecc71">🎵</div>
+                            <div class="market-app-info">
+                                <h3>Sound Beats</h3>
+                                <p>Reproductor de música retro minimalista.</p>
+                            </div>
+                        </div>
+                        <button class="market-install-btn" id="market-btn-music" onclick="installApp('music')">Instalar</button>
+                    </div>
+
+                    <div class="market-item">
+                        <div class="market-item-left">
+                            <div class="market-app-icon" style="background-color:#9b59b6">👾</div>
+                            <div class="market-app-info">
+                                <h3>Mozilla Retro</h3>
+                                <p>Un clásico minijuego arcade retro.</p>
+                            </div>
+                        </div>
+                        <button class="market-install-btn" id="market-btn-arcade" onclick="installApp('arcade')">Instalar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- APP DESCARGABLE 1: FLAPPY FOX -->
+        <div id="app-flappy" class="app-window">
+            <div class="app-header">
+                <button class="app-header-btn" onclick="closeActiveApp()">✕</button>
+                <span class="app-header-title">Flappy Fox</span>
+                <span style="width:30px"></span>
+            </div>
+            <div class="app-content" style="background-color:#70c5ce; display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative;" onclick="flapFox()">
+                <div id="flappy-score" style="position:absolute; top:20px; font-size:32px; font-weight:bold; color:white; text-shadow:0 2px 4px rgba(0,0,0,0.4); z-index:10;">0</div>
+                <div id="flappy-instruction" style="position:absolute; top:80px; font-size:14px; color:white; font-weight:600; text-align:center;">¡Toca la pantalla para saltar!</div>
+                
+                <!-- Zorro animado en Canvas o Div -->
+                <div id="flappy-fox" style="position:absolute; width:40px; height:40px; background:#ff9500; border-radius:50%; border:3px solid white; left:80px; top:50%; transition: top 0.1s ease-out; box-shadow:0 3px 6px rgba(0,0,0,0.2);">
+                    <div style="position:absolute; width:8px; height:8px; background:black; border-radius:50%; right:8px; top:8px;"></div>
+                    <div style="position:absolute; width:15px; height:15px; background:#e65c00; border-radius:3px; right:-6px; top:12px; transform:rotate(45deg);"></div>
+                </div>
+
+                <div id="flappy-pipe-top" style="position:absolute; width:60px; height:150px; background:#2ecc71; border:3px solid #27ae60; right:-70px; top:0; border-bottom-left-radius:8px; border-bottom-right-radius:8px;"></div>
+                <div id="flappy-pipe-bottom" style="position:absolute; width:60px; height:200px; background:#2ecc71; border:3px solid #27ae60; right:-70px; bottom:0; border-top-left-radius:8px; border-top-right-radius:8px;"></div>
+            </div>
+        </div>
+
+        <!-- APP DESCARGABLE 2: SOUND BEATS -->
+        <div id="app-music" class="app-window">
+            <div class="app-header">
+                <button class="app-header-btn" onclick="closeActiveApp()">✕</button>
+                <span class="app-header-title">Sound Beats</span>
+                <span style="width:30px"></span>
+            </div>
+            <div class="app-content" style="background-color:#1e272e; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:30px; color:white;">
+                <div style="width:160px; height:160px; border-radius:50%; background:linear-gradient(135deg, #f39c12, #e74c3c); display:flex; align-items:center; justify-content:center; margin-bottom:30px; box-shadow:0 8px 25px rgba(0,0,0,0.4); animation: rotate-vinyl 10s linear infinite; animation-play-state: paused;" id="music-vinyl">
+                    <div style="width:50px; height:50px; border-radius:50%; background-color:#1e272e; border: 4px solid #fff; display:flex; align-items:center; justify-content:center;">
+                        <div style="width:10px; height:10px; border-radius:50%; background-color:var(--primary-orange)"></div>
+                    </div>
+                </div>
+                <h3 style="margin:0; font-size:18px;">Gaia Retro Rhythm</h3>
+                <p style="margin:5px 0 25px 0; font-size:13px; color:#a4b0be;">Firefox OS Official Sound</p>
+                
+                <div style="display:flex; gap:25px; align-items:center;">
+                    <button onclick="alert('Canción Anterior')" style="background:none; border:none; color:white; font-size:24px; cursor:pointer;">⏮</button>
+                    <button onclick="togglePlayMusic()" id="music-play-btn" style="background:var(--primary-orange); border:none; color:white; width:64px; height:64px; border-radius:50%; font-size:24px; cursor:pointer; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 10px rgba(255,149,0,0.3)">▶</button>
+                    <button onclick="alert('Siguiente Canción')" style="background:none; border:none; color:white; font-size:24px; cursor:pointer;">⏭</button>
+                </div>
+                <div style="width:100%; height:4px; background-color:#2f3542; border-radius:2px; margin-top:35px; position:relative;">
+                    <div style="width:35%; height:100%; background-color:var(--primary-orange); border-radius:2px;" id="music-progress"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- APP DESCARGABLE 3: MOZILLA RETRO ARCADE -->
+        <div id="app-arcade" class="app-window">
+            <div class="app-header">
+                <button class="app-header-btn" onclick="closeActiveApp()">✕</button>
+                <span class="app-header-title">Mozilla Arcade</span>
+                <span style="width:30px"></span>
+            </div>
+            <div class="app-content" style="background-color:#121212; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px; color:#00ff00; font-family:'Courier New', monospace;">
+                <div style="border:2px solid #00ff00; width:100%; max-width:280px; height:220px; background:#000; position:relative; overflow:hidden; border-radius:5px; margin-bottom:20px;" onclick="tapArcade()">
+                    <div style="position:absolute; top:10px; left:10px; font-size:12px;" id="arcade-score">SCORE: 0</div>
+                    <div style="position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); text-align:center;" id="arcade-msg">
+                        ¡TOCA PARA JUGAR!<br><span style="font-size:10px; color:#888;">Esquiva los bloques rojos</span>
+                    </div>
+                    <!-- Player -->
+                    <div id="arcade-player" style="position:absolute; bottom:15px; left:50%; transform:translateX(-50%); width:20px; height:20px; background:#00ff00; border-radius:3px;"></div>
+                    <!-- Enemy -->
+                    <div id="arcade-enemy" style="position:absolute; top:-20px; left:20px; width:20px; height:20px; background:#ff0000; border-radius:3px;"></div>
+                </div>
+                <div style="display:flex; gap:30px;">
+                    <button onclick="moveArcade('left')" style="background:#333; border:2px solid #00ff00; color:#00ff00; padding:10px 20px; border-radius:5px; font-weight:bold; cursor:pointer;">◄ IZQ</button>
+                    <button onclick="moveArcade('right')" style="background:#333; border:2px solid #00ff00; color:#00ff00; padding:10px 20px; border-radius:5px; font-weight:bold; cursor:pointer;">DER ►</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- CAPACITIVE / PHYSICAL HOME BUTTON -->
+        <div id="physical-home-button">
+            <div class="capacitive-ring" onclick="pressPhysicalHome()">
+                <div class="capacitive-dot"></div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- AUDIO SYNTHESIS & SYSTEM SCRIPTS -->
+    <script>
+        // --- RELOJ Y FECHA ---
+        function updateClock() {
+            const now = new Date();
+            let hours = now.getHours().toString().padStart(2, '0');
+            let minutes = now.getMinutes().toString().padStart(2, '0');
+            
+            const timeStr = `${hours}:${minutes}`;
+            document.getElementById('status-time').textContent = timeStr;
+            document.getElementById('lock-time').textContent = timeStr;
+
+            const options = { weekday: 'long', month: 'long', day: 'numeric' };
+            const dateStr = now.toLocaleDateString('es-ES', options);
+            document.getElementById('lock-date').textContent = dateStr.charAt(0).toUpperCase() + dateStr.slice(1);
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // --- SISTEMA DE AUDIO (SINTETIZADOR DTMF) ---
+        let audioCtx = null;
+        function playTone(freq1, freq2, duration) {
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                
+                let osc1 = audioCtx.createOscillator();
+                let osc2 = audioCtx.createOscillator();
+                let gainNode = audioCtx.createGain();
+
+                osc1.frequency.value = freq1;
+                osc2.frequency.value = freq2;
+
+                osc1.connect(gainNode);
+                osc2.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+
+                gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+
+                osc1.start();
+                osc2.start();
+
+                osc1.stop(audioCtx.currentTime + duration);
+                osc2.stop(audioCtx.currentTime + duration);
+            } catch (e) {
+                console.log("Audio not supported or interaction required: ", e);
+            }
+        }
+
+        const dtmfTones = {
+            '1': [697, 1209], '2': [697, 1336], '3': [697, 1477],
+            '4': [770, 1209], '5': [770, 1336], '6': [770, 1477],
+            '7': [852, 1209], '8': [852, 1336], '9': [852, 1477],
+            '*': [941, 1209], '0': [941, 1336], '#': [941, 1477]
+        };
+
+        // --- DESBLOQUEO (LOCKSCREEN DESLIZABLE) ---
+        const handle = document.getElementById('lock-slider-handle');
+        const container = handle.parentElement;
+        let isDragging = false;
+        let startX = 0;
+        let maxDrag = 0;
+
+        function initDrag(e) {
+            isDragging = true;
+            startX = (e.touches ? e.touches[0].clientX : e.clientX) - handle.offsetLeft;
+            maxDrag = container.clientWidth - handle.clientWidth - 10;
+        }
+
+        function drag(e) {
+            if (!isDragging) return;
+            let clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            let left = clientX - startX;
+            left = Math.max(5, Math.min(left, maxDrag));
+            handle.style.left = left + 'px';
+
+            // Desbloqueo si llega al 85% del trayecto
+            if (left >= maxDrag * 0.85) {
+                isDragging = false;
+                document.getElementById('lockscreen').classList.add('unlocked');
+                playTone(880, 1200, 0.15); // Sonido de desbloqueo
+            }
+        }
+
+        function stopDrag() {
+            if (!isDragging) return;
+            isDragging = false;
+            // Retorna al inicio con una transición suave
+            handle.style.transition = 'left 0.3s ease-out';
+            handle.style.left = '5px';
+            setTimeout(() => {
+                handle.style.transition = 'left 0.1s ease-out';
+            }, 300);
+        }
+
+        handle.addEventListener('mousedown', initDrag);
+        window.addEventListener('mousemove', drag);
+        window.addEventListener('mouseup', stopDrag);
+
+        handle.addEventListener('touchstart', initDrag);
+        window.addEventListener('touchmove', drag);
+        window.addEventListener('touchend', stopDrag);
+
+
+        // --- MANEJO DE NAVEGACIÓN DE APLICACIONES ---
+        let currentApp = null;
+
+        function openApp(appId) {
+            // Cierra la anterior si la hay
+            if (currentApp) {
+                document.getElementById('app-' + currentApp).classList.remove('active');
+            }
+            const appWindow = document.getElementById('app-' + appId);
+            if (appWindow) {
+                appWindow.classList.add('active');
+                currentApp = appId;
+                document.getElementById('status-bar').classList.add('orange');
+                playTone(440, 554, 0.08);
+            }
+        }
+
+        function closeActiveApp() {
+            if (currentApp) {
+                document.getElementById('app-' + currentApp).classList.remove('active');
+                currentApp = null;
+                document.getElementById('status-bar').classList.remove('orange');
+                playTone(330, 261, 0.08);
+            }
+        }
+
+        function pressPhysicalHome() {
+            // Si está bloqueado, no hace nada o despierta la pantalla
+            if (!document.getElementById('lockscreen').classList.contains('unlocked')) {
+                return;
+            }
+            closeActiveApp();
+            closeChat();
+            hideAddContact();
+            hideNewNote();
+        }
+
+
+        // --- FUNCIONALIDAD: DIALER (TELÉFONO) ---
+        const dialerDisplay = document.getElementById('dialer-display');
+        
+        function pressDial(num) {
+            if (dialerDisplay.textContent.length < 15) {
+                dialerDisplay.textContent += num;
+                if (dtmfTones[num]) {
+                    playTone(dtmfTones[num][0], dtmfTones[num][1], 0.12);
+                }
+            }
+        }
+
+        function deleteDial() {
+            dialerDisplay.textContent = dialerDisplay.textContent.slice(0, -1);
+            playTone(350, 440, 0.05);
+        }
+
+        function startCall() {
+            const number = dialerDisplay.textContent;
+            if (!number) return;
+
+            const name = getContactNameByPhone(number);
+            document.getElementById('incall-name').textContent = name;
+            document.getElementById('incall-avatar').textContent = name.substring(0, 2).toUpperCase();
+            
+            document.getElementById('incall-screen').style.display = 'flex';
+            playTone(400, 450, 0.3);
+        }
+
+        function endCall() {
+            document.getElementById('incall-screen').style.display = 'none';
+            playTone(300, 300, 0.25);
+        }
+
+
+        // --- FUNCIONALIDAD: SMS (MENSAJES) ---
+        let activeChatSender = '';
+        const chatMessagesContainer = document.getElementById('chat-messages-container');
+        const chatInput = document.getElementById('chat-input-text');
+
+        const initialMessages = {
+            'Firefox Dev': [
+                { type: 'received', text: '¡Hola! Bienvenido a tu nuevo Firefox OS.' },
+                { type: 'received', text: 'Esta interfaz utiliza componentes modernos inspirados en el diseño original.' },
+                { type: 'sent', text: '¡Gracias! Se ve increíblemente parecido y nostálgico.' }
+            ],
+            'Mozilla Team': [
+                { type: 'received', text: '¿Has visitado el Marketplace hoy? Tenemos varias apps listas para probar.' },
+                { type: 'sent', text: 'Voy a descargarlas ahora mismo.' }
+            ]
+        };
+
+        function openChat(sender, defaultMsg) {
+            activeChatSender = sender;
+            document.getElementById('chat-header-name').textContent = sender;
+            document.getElementById('sms-chat-window').style.display = 'flex';
+
+            renderChatMessages();
+        }
+
+        function closeChat() {
+            document.getElementById('sms-chat-window').style.display = 'none';
+        }
+
+        function renderChatMessages() {
+            chatMessagesContainer.innerHTML = '';
+            const msgs = initialMessages[activeChatSender] || [];
+            msgs.forEach(msg => {
+                const div = document.createElement('div');
+                div.className = `msg-bubble msg-${msg.type}`;
+                div.textContent = msg.text;
+                chatMessagesContainer.appendChild(div);
+            });
+            chatMessagesContainer.scrollTop = chatMessagesContainer.scrollHeight;
+        }
+
+        function sendMessage() {
+            const text = chatInput.value.trim();
+            if (!text) return;
+
+            if (!initialMessages[activeChatSender]) {
+                initialMessages[activeChatSender] = [];
+            }
+
+            initialMessages[activeChatSender].push({ type: 'sent', text: text });
+            chatInput.value = '';
+            renderChatMessages();
+            playTone(600, 700, 0.08);
+
+            // Simulación de respuesta inteligente
+            setTimeout(() => {
+                let response = '¡Recibido! Sigue explorando las funciones de este sistema Firefox OS.';
+                if (text.toLowerCase().includes('hola')) {
+                    response = '¡Hola de nuevo! Es un placer conversar contigo desde esta emulación.';
+                } else if (text.toLowerCase().includes('creador') || text.toLowerCase().includes('quien')) {
+                    response = 'Fui programado como un sistema de alta fidelidad nostálgico para Android.';
+                }
+                initialMessages[activeChatSender].push({ type: 'received', text: response });
+                renderChatMessages();
+                playTone(500, 600, 0.1);
+            }, 1200);
+        }
+
+
+        // --- FUNCIONALIDAD: CONTACTOS (PERSISTENTES) ---
+        let contacts = [
+            { name: 'Andrés García', phone: '612345678' },
+            { name: 'Firefox Dev', phone: '1000' },
+            { name: 'María López', phone: '654321098' },
+            { name: 'Mozilla Team', phone: '2000' }
+        ];
+
+        function loadContacts() {
+            const stored = localStorage.getItem('fx_contacts');
+            if (stored) {
+                contacts = JSON.parse(stored);
+            } else {
+                saveContactsToStorage();
+            }
+            renderContacts();
+        }
+
+        function saveContactsToStorage() {
+            localStorage.setItem('fx_contacts', JSON.stringify(contacts));
+        }
+
+        function renderContacts() {
+            const container = document.getElementById('contacts-list-container');
+            container.innerHTML = '';
+
+            // Ordenar alfabéticamente
+            contacts.sort((a, b) => a.name.localeCompare(b.name));
+
+            contacts.forEach(contact => {
+                const div = document.createElement('div');
+                div.className = 'contact-item';
+                div.onclick = () => {
+                    // Cargar número en dialer y llamar
+                    openApp('dialer');
+                    dialerDisplay.textContent = contact.phone;
+                };
+
+                const avatarLetter = contact.name.substring(0, 1).toUpperCase();
+                div.innerHTML = `
+                    <div class="contact-avatar">${avatarLetter}</div>
+                    <div class="contact-info">
+                        <span class="contact-name">${contact.name}</span>
+                        <span class="contact-phone">${contact.phone}</span>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function getContactNameByPhone(phone) {
+            const found = contacts.find(c => c.phone === phone);
+            return found ? found.name : phone;
+        }
+
+        function showAddContact() {
+            document.getElementById('add-contact-modal').style.display = 'flex';
+        }
+
+        function hideAddContact() {
+            document.getElementById('add-contact-modal').style.display = 'none';
+            document.getElementById('contact-form-name').value = '';
+            document.getElementById('contact-form-phone').value = '';
+        }
+
+        function saveContact() {
+            const name = document.getElementById('contact-form-name').value.trim();
+            const phone = document.getElementById('contact-form-phone').value.trim();
+
+            if (!name || !phone) {
+                alert('Por favor ingresa nombre y teléfono');
+                return;
+            }
+
+            contacts.push({ name, phone });
+            saveContactsToStorage();
+            renderContacts();
+            hideAddContact();
+            playTone(880, 1100, 0.1);
+        }
+
+        loadContacts();
+
+
+        // --- FUNCIONALIDAD: AJUSTES (SETTINGS TOGGLES) ---
+        function toggleWifi(cb) {
+            const wifiIcon = document.getElementById('status-wifi');
+            if (cb.checked) {
+                wifiIcon.style.opacity = '1';
+                playTone(523, 659, 0.08);
+            } else {
+                wifiIcon.style.opacity = '0.2';
+                playTone(659, 523, 0.08);
+            }
+        }
+
+        function toggleCellular(cb) {
+            if (cb.checked) {
+                playTone(440, 554, 0.08);
+            } else {
+                playTone(554, 440, 0.08);
+            }
+        }
+
+        function openAbout() {
+            alert('Firefox OS Simulator v2.0\nRecreación de alta fidelidad para Android.\nDesarrollado con componentes web modernos y Jetpack Compose.');
+        }
+
+
+        // --- FUNCIONALIDAD: BROWSER / NAVEGADOR ---
+        function loadUrl() {
+            const urlInput = document.getElementById('browser-url');
+            let url = urlInput.value.trim();
+            if (!url) return;
+
+            // Simulación de navegación en iframe o búsqueda
+            document.getElementById('browser-landing').classList.add('hidden');
+            
+            // Crear o actualizar un contenedor simulado de página web
+            let simPage = document.getElementById('browser-web-simulation');
+            if (!simPage) {
+                simPage = document.createElement('div');
+                simPage.id = 'browser-web-simulation';
+                simPage.style.padding = '20px';
+                simPage.style.background = 'white';
+                simPage.style.height = 'calc(100% - 50px)';
+                simPage.style.overflowY = 'auto';
+                document.getElementById('browser-content').appendChild(simPage);
+            }
+
+            simPage.innerHTML = `
+                <div style="padding: 10px; border-bottom:1px solid #eee; display:flex; justify-content:space-between;">
+                    <strong style="color:var(--primary-orange-dark)">${url}</strong>
+                    <span style="color:#2ecc71">● Online</span>
+                </div>
+                <div style="margin-top:20px;">
+                    <h3>Bienvenidos a ${url}</h3>
+                    <p style="color:#555; line-height:1.6;">Esta página está cargada de forma segura a través del Sandbox de Firefox OS. Disfruta de una navegación fluida, rápida y respetuosa con tu privacidad.</p>
+                    <div style="background:#f4f4f4; padding:15px; border-radius:8px; margin-top:20px;">
+                        <h4>Últimas noticias sobre Web Components:</h4>
+                        <p style="font-size:13px; color:#666; margin:5px 0;">Firefox OS fue pionero en construir todo el sistema operativo móvil utilizando estándares web abiertos (HTML5/CSS3/JavaScript).</p>
+                    </div>
+                </div>
+            `;
+            playTone(800, 900, 0.05);
+        }
+
+        function goHomeBrowser() {
+            const simPage = document.getElementById('browser-web-simulation');
+            if (simPage) simPage.remove();
+            document.getElementById('browser-landing').classList.remove('hidden');
+            document.getElementById('browser-url').value = 'google.com';
+        }
+
+        function searchWebAssistant() {
+            const query = document.getElementById('web-search-input').value.trim();
+            if (!query) return;
+
+            const responseArea = document.getElementById('assistant-response');
+            responseArea.innerHTML = `<strong>Buscando...</strong>`;
+            playTone(600, 800, 0.1);
+
+            // Intentar utilizar el API de Android o simular una búsqueda inteligente
+            setTimeout(() => {
+                let response = `Búsqueda para: "${query}"<br><br><strong>Resultado:</strong> Firefox OS utiliza tecnologías estándar como WebGL, Canvas y WebAudio que permiten ejecutar aplicaciones con un excelente rendimiento directamente en el navegador de forma nativa.`;
+                responseArea.innerHTML = response;
+                playTone(700, 900, 0.08);
+            }, 1000);
+        }
+
+
+        // --- FUNCIONALIDAD: CALCULADORA ---
+        const calcDisplay = document.getElementById('calc-display');
+        let calcVal = '0';
+        let opPending = null;
+        let valStored = null;
+
+        function pressCalc(btn) {
+            playTone(1000, 1100, 0.04);
+            if (btn === 'C') {
+                calcVal = '0';
+                opPending = null;
+                valStored = null;
+            } else if (btn === '+' || btn === '-' || btn === '*' || btn === '/') {
+                opPending = btn;
+                valStored = parseFloat(calcVal);
+                calcVal = '0';
+            } else if (btn === '=') {
+                if (opPending && valStored !== null) {
+                    let current = parseFloat(calcVal);
+                    if (opPending === '+') calcVal = (valStored + current).toString();
+                    if (opPending === '-') calcVal = (valStored - current).toString();
+                    if (opPending === '*') calcVal = (valStored * current).toString();
+                    if (opPending === '/') calcVal = (valStored / current).toString();
+                    opPending = null;
+                    valStored = null;
+                }
+            } else {
+                if (calcVal === '0') {
+                    calcVal = btn;
+                } else {
+                    calcVal += btn;
+                }
+            }
+            calcDisplay.textContent = calcVal;
+        }
+
+
+        // --- FUNCIONALIDAD: NOTAS (PERSISTENTES) ---
+        let notes = [
+            { title: 'Idea de App', text: 'Crear un juego de Firefox OS usando Canvas.' },
+            { title: 'Lista de Compras', text: 'Café, Azúcar, Leche, Naranjas.' }
+        ];
+
+        function loadNotes() {
+            const stored = localStorage.getItem('fx_notes');
+            if (stored) {
+                notes = JSON.parse(stored);
+            } else {
+                saveNotesToStorage();
+            }
+            renderNotes();
+        }
+
+        function saveNotesToStorage() {
+            localStorage.setItem('fx_notes', JSON.stringify(notes));
+        }
+
+        function renderNotes() {
+            const container = document.getElementById('notes-list-container');
+            container.innerHTML = '';
+
+            notes.forEach((note, idx) => {
+                const card = document.createElement('div');
+                card.className = 'note-card';
+                card.innerHTML = `
+                    <h3>${note.title}</h3>
+                    <p>${note.text}</p>
+                    <button class="note-delete-btn" onclick="deleteNote(${idx}, event)">✕</button>
+                `;
+                card.onclick = () => {
+                    showNewNote();
+                    document.getElementById('note-text').value = note.text;
+                };
+                container.appendChild(card);
+            });
+        }
+
+        function showNewNote() {
+            document.getElementById('note-editor-modal').style.display = 'flex';
+        }
+
+        function hideNewNote() {
+            document.getElementById('note-editor-modal').style.display = 'none';
+            document.getElementById('note-text').value = '';
+        }
+
+        function saveNote() {
+            const text = document.getElementById('note-text').value.trim();
+            if (!text) return;
+
+            const lines = text.split('\n');
+            const title = lines[0].substring(0, 20) || 'Nota nueva';
+
+            notes.push({ title, text });
+            saveNotesToStorage();
+            renderNotes();
+            hideNewNote();
+            playTone(660, 880, 0.1);
+        }
+
+        function deleteNote(idx, e) {
+            e.stopPropagation();
+            notes.splice(idx, 1);
+            saveNotesToStorage();
+            renderNotes();
+            playTone(440, 330, 0.08);
+        }
+
+        loadNotes();
+
+
+        // --- FUNCIONALIDAD: MARKETPLACE (DESCARGAS DE APPS) ---
+        const installedApps = {
+            flappy: false,
+            music: false,
+            arcade: false
+        };
+
+        function loadInstalledApps() {
+            const stored = localStorage.getItem('fx_installed');
+            if (stored) {
+                const list = JSON.parse(stored);
+                list.forEach(app => {
+                    doInstallAppUI(app);
+                });
+            }
+        }
+
+        function installApp(appKey) {
+            if (installedApps[appKey]) return;
+
+            playTone(880, 1320, 0.15);
+            doInstallAppUI(appKey);
+
+            // Persistir instalación
+            const list = Object.keys(installedApps).filter(k => installedApps[k]);
+            localStorage.setItem('fx_installed', JSON.stringify(list));
+
+            alert('¡App instalada con éxito en la pantalla de inicio!');
+        }
+
+        function doInstallAppUI(appKey) {
+            installedApps[appKey] = true;
+            const btn = document.getElementById(`market-btn-${appKey}`);
+            if (btn) {
+                btn.textContent = 'Instalada';
+                btn.classList.add('installed');
+            }
+
+            // Crear icono en el Homescreen Grid
+            const mainGrid = document.getElementById('main-app-grid');
+            
+            let appName = '';
+            let appIconColor = '';
+            let appSvg = '';
+
+            if (appKey === 'flappy') {
+                appName = 'Flappy Fox';
+                appIconColor = '#e74c3c';
+                appSvg = '🎮';
+            } else if (appKey === 'music') {
+                appName = 'Sound Beats';
+                appIconColor = '#218c74';
+                appSvg = '🎵';
+            } else if (appKey === 'arcade') {
+                appName = 'Mozilla Retro';
+                appIconColor = '#8e44ad';
+                appSvg = '👾';
+            }
+
+            // Verificar si el icono ya existe para no duplicarlo
+            if (!document.getElementById(`homescreen-icon-${appKey}`)) {
+                const div = document.createElement('div');
+                div.className = 'app-icon-wrapper';
+                div.id = `homescreen-icon-${appKey}`;
+                div.onclick = () => openApp(appKey);
+                div.innerHTML = `
+                    <div class="app-icon" style="background-color: ${appIconColor}; font-size: 26px;">
+                        ${appSvg}
+                    </div>
+                    <span class="app-icon-label">${appName}</span>
+                `;
+                mainGrid.appendChild(div);
+            }
+        }
+
+        loadInstalledApps();
+
+
+        // --- FLAPPY FOX MINI-GAME ---
+        let flappyTimer = null;
+        let foxTop = 50;
+        let flappyScore = 0;
+        let pipeX = 100;
+
+        function startFlappy() {
+            foxTop = 50;
+            flappyScore = 0;
+            pipeX = 100;
+            document.getElementById('flappy-score').textContent = '0';
+            
+            if (flappyTimer) clearInterval(flappyTimer);
+            
+            const fox = document.getElementById('flappy-fox');
+            const pipeTop = document.getElementById('flappy-pipe-top');
+            const pipeBottom = document.getElementById('flappy-pipe-bottom');
+
+            flappyTimer = setInterval(() => {
+                foxTop += 1.5; // Caída por gravedad
+                if (foxTop > 90) foxTop = 90;
+                fox.style.top = foxTop + '%';
+
+                pipeX -= 2;
+                if (pipeX < -20) {
+                    pipeX = 110;
+                    flappyScore++;
+                    document.getElementById('flappy-score').textContent = flappyScore;
+                    playTone(880, 1000, 0.05);
+
+                    // Cambiar alturas de tubos de forma aleatoria
+                    const randomHeight = Math.floor(Math.random() * 30) + 10;
+                    pipeTop.style.height = randomHeight + '%';
+                    pipeBottom.style.height = (60 - randomHeight) + '%';
+                }
+                pipeTop.style.right = (100 - pipeX) + '%';
+                pipeBottom.style.right = (100 - pipeX) + '%';
+            }, 30);
+        }
+
+        function flapFox() {
+            foxTop -= 15;
+            if (foxTop < 5) foxTop = 5;
+            playTone(400, 500, 0.03);
+        }
+
+        // --- MUSIC PLAYER ---
+        let isMusicPlaying = false;
+        let musicInterval = null;
+        let musicProgress = 35;
+
+        function togglePlayMusic() {
+            const vinyl = document.getElementById('music-vinyl');
+            const playBtn = document.getElementById('music-play-btn');
+            const prog = document.getElementById('music-progress');
+
+            if (isMusicPlaying) {
+                isMusicPlaying = false;
+                vinyl.style.animationPlayState = 'paused';
+                playBtn.textContent = '▶';
+                clearInterval(musicInterval);
+            } else {
+                isMusicPlaying = true;
+                vinyl.style.animationPlayState = 'running';
+                playBtn.textContent = '❚❚';
+                playTone(440, 660, 0.2);
+
+                musicInterval = setInterval(() => {
+                    musicProgress += 0.5;
+                    if (musicProgress >= 100) musicProgress = 0;
+                    prog.style.width = musicProgress + '%';
+                }, 100);
+            }
+        }
+
+        // --- MOZILLA RETRO ARCADE MINI-GAME ---
+        let arcadeScore = 0;
+        let playerX = 50;
+        let enemyX = 20;
+        let enemyY = -20;
+        let arcadeTimer = null;
+
+        function startArcade() {
+            arcadeScore = 0;
+            playerX = 50;
+            enemyX = Math.floor(Math.random() * 80) + 10;
+            enemyY = -20;
+            document.getElementById('arcade-score').textContent = 'SCORE: 0';
+            document.getElementById('arcade-msg').innerHTML = '';
+
+            const player = document.getElementById('arcade-player');
+            const enemy = document.getElementById('arcade-enemy');
+
+            if (arcadeTimer) clearInterval(arcadeTimer);
+
+            arcadeTimer = setInterval(() => {
+                enemyY += 3;
+                if (enemyY > 220) {
+                    enemyY = -20;
+                    enemyX = Math.floor(Math.random() * 80) + 10;
+                    arcadeScore++;
+                    document.getElementById('arcade-score').textContent = `SCORE: ${arcadeScore}`;
+                    playTone(600, 900, 0.05);
+                }
+
+                enemy.style.top = enemyY + 'px';
+                enemy.style.left = enemyX + '%';
+                player.style.left = playerX + '%';
+
+                // Chequear colisiones
+                const playerLeft = playerX - 5;
+                const playerRight = playerX + 5;
+                if (enemyY > 180 && enemyY < 210 && enemyX >= playerLeft && enemyX <= playerRight) {
+                    // Colisión / Game Over
+                    clearInterval(arcadeTimer);
+                    document.getElementById('arcade-msg').innerHTML = `¡FIN DEL JUEGO!<br>Puntuación: ${arcadeScore}<br><span style="font-size:10px; color:#ff0000;">Toca para reintentar</span>`;
+                    playTone(150, 100, 0.4);
+                }
+            }, 30);
+        }
+
+        function moveArcade(dir) {
+            if (dir === 'left') {
+                playerX -= 10;
+                if (playerX < 10) playerX = 10;
+            } else {
+                playerX += 10;
+                if (playerX > 90) playerX = 90;
+            }
+            playTone(800, 800, 0.02);
+        }
+
+        function tapArcade() {
+            startArcade();
+        }
+
+        // Hook game restarts on open
+        document.getElementById('homescreen').addEventListener('click', () => {
+            // Wake lockscreen or play ambient if needed
+        });
+
+        // --- SISTEMA DE INICIO (BOOTSCREEN ANIMATION - 15 SEGUNDOS) ---
+        let bootTimer = null;
+        let bootProgress = 0;
+        const bootStatusTexts = [
+            "Iniciando el Núcleo Gaia...",
+            "Iniciando el Núcleo Gaia...",
+            "Configurando Motores Web...",
+            "Cargando Recursos de Sistema...",
+            "Inicializando Audio DTMF...",
+            "Comprobando Almacenamiento local...",
+            "Cargando Apps del Homescreen...",
+            "Montando Copias de Seguridad...",
+            "Preparando Interfaz de Usuario...",
+            "Casi listo..."
+        ];
+
+        function startBoot() {
+            const progressBar = document.getElementById('boot-progress-bar');
+            const statusText = document.getElementById('boot-status-text');
+            const timerText = document.getElementById('boot-timer-text');
+
+            bootTimer = setInterval(() => {
+                bootProgress += 100 / 150; // 150 pasos de 100ms = 15s
+                if (bootProgress > 100) bootProgress = 100;
+                if (progressBar) progressBar.style.width = bootProgress + '%';
+
+                // Actualizar segundos restantes
+                const remainingSecs = Math.ceil(15 - (bootProgress * 15 / 100));
+                if (timerText && remainingSecs >= 0) {
+                    timerText.textContent = `Cargando Gaia en ${remainingSecs}s...`;
+                }
+
+                // Cambiar mensaje de estado aleatorio/secuencial
+                const textIdx = Math.floor(bootProgress / 10.5);
+                if (statusText && bootStatusTexts[textIdx]) {
+                    statusText.textContent = bootStatusTexts[textIdx];
+                }
+
+                if (bootProgress >= 100) {
+                    clearInterval(bootTimer);
+                    finishBoot();
+                }
+            }, 100);
+        }
+
+        function skipBoot() {
+            if (bootTimer) {
+                clearInterval(bootTimer);
+            }
+            finishBoot();
+        }
+
+        function finishBoot() {
+            const bootscreen = document.getElementById('bootscreen');
+            if (bootscreen) {
+                bootscreen.style.opacity = '0';
+                setTimeout(() => {
+                    bootscreen.style.display = 'none';
+                }, 500);
+            }
+
+            // Sonido de inicio oficial Firefox OS (Tono ascendente)
+            playTone(440, 554, 0.2);
+            setTimeout(() => playTone(554, 659, 0.25), 150);
+            setTimeout(() => playTone(659, 880, 0.45), 300);
+        }
+
+        // Ejecutar bootscreen al cargar
+        window.addEventListener('load', () => {
+            startBoot();
+            loadDarkMode();
+            updateBackupSummary();
+            renderBackupSlots();
+        });
+
+
+        // --- SISTEMA DE MODO OSCURO ---
+        function toggleDarkMode(cb) {
+            const phone = document.getElementById('phone-container');
+            const toggle = document.getElementById('settings-darkmode-toggle');
+            if (cb.checked) {
+                if (phone) phone.classList.add('dark-mode');
+                localStorage.setItem('darkmode_enabled', 'true');
+                if (toggle) toggle.checked = true;
+                playTone(440, 330, 0.1);
+            } else {
+                if (phone) phone.classList.remove('dark-mode');
+                localStorage.setItem('darkmode_enabled', 'false');
+                if (toggle) toggle.checked = false;
+                playTone(330, 440, 0.1);
+            }
+            updateBackupSummary();
+        }
+
+        function loadDarkMode() {
+            const darkEnabled = localStorage.getItem('darkmode_enabled') === 'true';
+            const phone = document.getElementById('phone-container');
+            const toggle = document.getElementById('settings-darkmode-toggle');
+            if (darkEnabled) {
+                if (phone) phone.classList.add('dark-mode');
+                if (toggle) toggle.checked = true;
+            } else {
+                if (phone) phone.classList.remove('dark-mode');
+                if (toggle) toggle.checked = false;
+            }
+        }
+
+
+        // --- SISTEMA DE COPIA DE SEGURIDAD (PERSISTENTE CON LOCALSTORAGE MULTI-SLOT) ---
+        function updateBackupSummary() {
+            const summary = document.getElementById('backup-status-summary');
+            if (!summary) return;
+
+            const totalContacts = contacts.length;
+            const totalNotes = notes.length;
+            const darkText = (localStorage.getItem('darkmode_enabled') === 'true') ? "Oscuro" : "Claro";
+            
+            let marketCount = 0;
+            if (installedApps.flappy) marketCount++;
+            if (installedApps.music) marketCount++;
+            if (installedApps.arcade) marketCount++;
+
+            summary.innerHTML = `
+                • Contactos activos: <strong>${totalContacts}</strong><br>
+                • Notas activas: <strong>${totalNotes}</strong><br>
+                • Apps descargadas: <strong>${marketCount}</strong><br>
+                • Tema actual: <strong>Modo ${darkText}</strong>
+            `;
+        }
+
+        function renderBackupSlots() {
+            for (let i = 1; i <= 3; i++) {
+                const slotDataStr = localStorage.getItem(`fx_backup_slot_${i}`);
+                const timeLabel = document.getElementById(`slot-${i}-time`);
+                const metaLabel = document.getElementById(`slot-${i}-meta`);
+                const loadBtn = document.getElementById(`slot-${i}-load-btn`);
+
+                if (slotDataStr) {
+                    try {
+                        const slot = JSON.parse(slotDataStr);
+                        const date = new Date(slot.timestamp);
+                        if (timeLabel) timeLabel.textContent = `Guardado: ${date.toLocaleString()}`;
+                        
+                        const contactsCount = JSON.parse(slot.contacts).length;
+                        const notesCount = JSON.parse(slot.notes).length;
+                        if (metaLabel) metaLabel.textContent = `(${contactsCount} Contactos, ${notesCount} Notas)`;
+                        
+                        if (loadBtn) {
+                            loadBtn.classList.remove('disabled');
+                        }
+                    } catch (e) {
+                        if (timeLabel) timeLabel.textContent = "Error al leer slot";
+                        if (metaLabel) metaLabel.textContent = "";
+                    }
+                } else {
+                    if (timeLabel) timeLabel.textContent = "Vacío / Sin datos";
+                    if (metaLabel) metaLabel.textContent = "";
+                    if (loadBtn) {
+                        loadBtn.classList.add('disabled');
+                    }
+                }
+            }
+        }
+
+        function saveToSlot(slotNum) {
+            const backup = {
+                timestamp: new Date().toISOString(),
+                contacts: localStorage.getItem('fx_contacts') || JSON.stringify(contacts),
+                notes: localStorage.getItem('fx_notes') || JSON.stringify(notes),
+                installed: localStorage.getItem('fx_installed') || '[]',
+                darkmode: localStorage.getItem('darkmode_enabled') || 'false'
+            };
+
+            localStorage.setItem(`fx_backup_slot_${slotNum}`, JSON.stringify(backup));
+            playTone(880, 1100, 0.2);
+            alert(`¡Sistema guardado con éxito en la Ranura ${slotNum}!`);
+            renderBackupSlots();
+            updateBackupSummary();
+        }
+
+        function loadFromSlot(slotNum) {
+            const slotDataStr = localStorage.getItem(`fx_backup_slot_${slotNum}`);
+            if (!slotDataStr) return;
+
+            if (!confirm(`¿Estás seguro de que quieres cargar la Ranura ${slotNum}? Se reemplazará el estado actual.`)) {
+                return;
+            }
+
+            try {
+                const slot = JSON.parse(slotDataStr);
+                
+                // Cargar a localStorage
+                localStorage.setItem('fx_contacts', slot.contacts);
+                localStorage.setItem('fx_notes', slot.notes);
+                localStorage.setItem('fx_installed', slot.installed);
+                localStorage.setItem('darkmode_enabled', slot.darkmode);
+
+                // Recargar variables de estado de JS
+                contacts = JSON.parse(slot.contacts);
+                notes = JSON.parse(slot.notes);
+                
+                // Re-renderizar todo
+                renderContacts();
+                renderNotes();
+                reloadInstalledApps();
+                loadDarkMode();
+                updateBackupSummary();
+
+                playTone(1100, 1320, 0.25);
+                alert(`¡Progreso de la Ranura ${slotNum} restaurado con éxito!`);
+            } catch (e) {
+                alert("Error al cargar la copia de seguridad.");
+            }
+        }
+
+        function reloadInstalledApps() {
+            // Limpiar iconos instalados del grid
+            const mainGrid = document.getElementById('main-app-grid');
+            ['flappy', 'music', 'arcade'].forEach(appKey => {
+                const icon = document.getElementById(`homescreen-icon-${appKey}`);
+                if (icon) {
+                    mainGrid.removeChild(icon);
+                }
+                const btn = document.getElementById(`market-btn-${appKey}`);
+                if (btn) {
+                    btn.textContent = 'Instalar';
+                    btn.classList.remove('installed');
+                }
+                installedApps[appKey] = false;
+            });
+
+            // Recargar instalados
+            loadInstalledApps();
+        }
+
+        function factoryReset() {
+            if (!confirm("¿Realmente deseas restablecer los valores de fábrica de tu Firefox OS? Se borrarán de forma permanente todos tus contactos, notas, instalaciones y copias de seguridad.")) {
+                return;
+            }
+
+            localStorage.clear();
+            window.location.reload();
+        }
+
+        const originalOpenApp = openApp;
+        openApp = function(appId) {
+            originalOpenApp(appId);
+            if (appId === 'flappy') startFlappy();
+            if (appId === 'arcade') startArcade();
+            if (appId === 'backup') updateBackupSummary();
+        }
+    </script>
+</body>
+</html>
